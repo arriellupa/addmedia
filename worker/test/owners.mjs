@@ -35,8 +35,22 @@ const B = await login(`reader+${RUN}@example.com`);
 await api("/v1/me", { method: "POST", token: A.token, body: { acceptTerms: true, name: "בעלת האתר" } });
 await api("/v1/me", { method: "POST", token: B.token, body: { acceptTerms: true, name: "קורא" } });
 
+console.log("closed by the operator, then opened");
+await api("/v1/admin/settings", { method: "POST", token: ADMIN, body: { ownersOpen: false } });
+let r = await api("/v1/owner/status");
+ok(r.status === 200 && r.j.open === false, "closed: the status says so", JSON.stringify(r.j));
+r = await api("/v1/owner/claims", { method: "POST", token: A.token, body: { domain: DOMAIN } });
+ok(r.status === 403 && r.j.error?.code === "owners_closed", "closed: nobody may ask for a site's rooms", JSON.stringify(r.j));
+r = await api("/v1/owner", { token: A.token });
+ok(r.status === 200 && r.j.open === false, "closed: /v1/owner says it to the owner page");
+r = await api("/v1/admin/owners", { token: ADMIN });
+ok(r.status === 200 && r.j.open === false, "closed: the admin's tab shows the switch off");
+await api("/v1/admin/settings", { method: "POST", token: ADMIN, body: { ownersOpen: true } });
+r = await api("/v1/owner/status");
+ok(r.j.open === true, "opened by the operator's switch");
+
 console.log("claim and verification");
-let r = await api("/v1/owner/claims", { method: "POST", token: A.token, body: { domain: `https://www.${DOMAIN}/some/page?x=1`, contact: "עורכת ראשית" } });
+r = await api("/v1/owner/claims", { method: "POST", token: A.token, body: { domain: `https://www.${DOMAIN}/some/page?x=1`, contact: "עורכת ראשית" } });
 ok(r.status === 200 && r.j.claim.domain === DOMAIN && r.j.claim.token, "a claim normalizes the address to the site", JSON.stringify(r.j));
 const claim = r.j.claim;
 r = await api("/v1/owner/claims", { method: "POST", token: A.token, body: { domain: "not a domain" } });

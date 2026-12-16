@@ -64,7 +64,11 @@
   </section>
 
   <div id="app" hidden>
-    <section class="card">
+    <section class="card" id="closedcard" hidden>
+      <h2 style="margin-top:0">בקרוב</h2>
+      <p>קבלת שליטה בחדר של אתר עוד לא פתוחה. אפשר להשאיר פרטים ב<a href="/contact/?kind=publisher">טופס הפנייה</a>, ונחזור אליכם כשהיא תיפתח.</p>
+    </section>
+    <section class="card" id="claimcard">
       <h2 style="margin-top:0">בקשת בעלות על אתר</h2>
       <form id="cf" class="row">
         <input id="dom" dir="ltr" placeholder="example.co.il" required>
@@ -177,6 +181,8 @@ async function start() {
   $("#signin").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const q = new URLSearchParams(location.search).get("domain");
   if (q && !$("#dom").value) $("#dom").value = q;
+  // closed (the operator's switch): no new claims; an owner added by hand still manages the site
+  $("#claimcard").hidden = !d.open; $("#closedcard").hidden = !!d.open || d.sites.length > 0;
   $("#claims").innerHTML = d.claims.filter((c) => c.status !== "approved").map(claimHtml).join("");
   $("#sites").innerHTML = d.sites.map(siteHtml).join("");
 }

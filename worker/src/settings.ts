@@ -25,6 +25,9 @@ export interface Settings {
   aiCards: boolean; // the opening card (summary, questions, ask the page)
   aiCardsPerDay: number; // cards the whole service may make per day
   ownerAutoApprove: boolean; // a site owner who verified the domain gets the rooms at once, without the operator
+  // site owners open to everyone (Dec 16, Ari: «on and off… באמצעות אייקון אצלי באדמין»): off, nobody may ask for a site's
+  // rooms; only owners the operator added by hand (to test) manage theirs
+  ownersOpen: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -40,6 +43,7 @@ export const DEFAULTS: Settings = {
   aiCards: true,
   aiCardsPerDay: 200,
   ownerAutoApprove: false,
+  ownersOpen: false,
 };
 
 let cache: { at: number; s: Settings } | null = null;
@@ -60,6 +64,7 @@ function clean(raw: Partial<Settings>): Settings {
     aiCards: raw.aiCards === undefined ? DEFAULTS.aiCards : !!raw.aiCards,
     aiCardsPerDay: n(raw.aiCardsPerDay, DEFAULTS.aiCardsPerDay, 0, 100_000),
     ownerAutoApprove: raw.ownerAutoApprove === undefined ? DEFAULTS.ownerAutoApprove : !!raw.ownerAutoApprove,
+    ownersOpen: raw.ownersOpen === undefined ? DEFAULTS.ownersOpen : !!raw.ownersOpen,
     centerAd: {
       on: !!ad.on,
       title: clampStr(ad.title, 120),

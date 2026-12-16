@@ -158,8 +158,13 @@ export async function handleOwner(req: Request, env: Env, url: URL, user: { id: 
         };
       }),
     );
-    return json({ sites: out, claims, autoApprove: (await getSettings(env)).ownerAutoApprove });
+    const st = await getSettings(env);
+    return json({ sites: out, claims, autoApprove: st.ownerAutoApprove, open: st.ownersOpen });
   }
+
+  // (closed: nobody asks for a site's rooms; the operator adds owners by hand, to test)
+  if (parts[0] === "claims" && m === "POST" && !(await getSettings(env)).ownersOpen)
+    return fail(403, "owners_closed", "קבלת שליטה בחדר של אתר עוד לא פתוחה. נפתח בקרוב.");
 
   // a new claim: the domain, and the token to place on it
   if (parts[0] === "claims" && parts.length === 1 && m === "POST") {
@@ -251,7 +256,7 @@ export async function handleAdminOwners(req: Request, env: Env, parts: string[],
       `SELECT c.*, u.display_name, u.email FROM site_claims c LEFT JOIN users u ON u.id=c.user_id
        ORDER BY CASE c.status WHEN 'verified' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, c.created_at DESC LIMIT 100`,
     ).all()).results;
-    return json({ owners, claims });
+    return json({ owners, claims, open: (await getSettings(env)).ownersOpen });
   }
   // grant by hand: a partner who cannot place a tag (the operator checked the ownership another way)
   if (res === "owners" && !id && m === "POST") {

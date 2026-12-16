@@ -152,6 +152,7 @@ const VIEWS = {
         <label style="align-self:end"><input name="linkMedia" type="checkbox" ${ck(s.linkMedia)}> תמונות יכולות להיות קישור חי</label>
       </div>
       <h3 style="margin:8px 0 0">בעלי אתרים</h3>
+      <label><input name="ownersOpen" type="checkbox" ${ck(s.ownersOpen)}> פתוח לכולם: כל בעל אתר יכול לבקש שליטה בחדר (כבוי: רק בעלים שהוספתם ידנית)</label>
       <label><input name="ownerAutoApprove" type="checkbox" ${ck(s.ownerAutoApprove)}> בעל אתר שאימת את הבעלות מקבל את החדר מיד, בלי אישור ידני</label>
       <h3 style="margin:8px 0 0">הקמפוס</h3>
       <div class="row" style="gap:18px;flex-wrap:wrap">
@@ -183,11 +184,13 @@ const VIEWS = {
     return `<table style="margin-top:16px"><tr><th>מתי</th><th>מי</th><th>פסילות</th><th>מקום</th><th>סוג</th><th>כותרת</th><th>תווים</th><th>מצב</th><th></th></tr>${docs.map((d) => `<tr data-id="${esc(d.id)}"><td>${when(d.created_at)}${d.updated_at && d.updated_at !== d.created_at ? `<div class="small">נערך ${when(d.updated_at)}</div>` : ""}</td><td>${who(d)}</td><td>${d.strikes ? `<span class="tag ${d.strikes >= 3 ? "red" : ""}">${d.strikes}</span>` : "0"}</td><td>${esc(d.inst)} · ${esc(d.faculty)} · ${d.year}${d.course ? " · " + esc(d.course) : ""}</td><td>${KIND[d.kind] || esc(d.kind)}${d.lecturer_name ? `<div class="small">${esc(d.lecturer_name)}${d.lesson_date ? " · " + esc(d.lesson_date) : ""}${d.lesson_no ? " · שיעור " + d.lesson_no : ""}</div>` : ""}</td><td><a href="/media/campus/doc/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.title)}</a>${d.topic && d.topic !== d.title ? `<div class="small">${esc(d.topic)}</div>` : ""}${d.file_type ? ` <a class="tag" href="/v1/campus/docs/${esc(d.id)}/file" target="_blank" rel="noopener">${esc(d.file_type)}</a>` : ""}${d.link_url ? ` <a class="small" href="${esc(d.link_url)}" target="_blank" rel="noopener" dir="ltr">מקור</a>` : ""}</td><td>${d.chars ?? 0}</td><td>${d.status === "visible" ? "" : `<span class="tag red">${d.status === "hold" ? "מוקפא" : esc(d.status)}</span>`}</td><td>${d.status === "removed" ? "" : `<button class="btn btn-danger btn-sm" data-del="${esc(d.id)}">הסרה</button>`}</td></tr>`).join("")}</table>`;
   },
   async owners() {
-    const { owners, claims } = await api("owners");
+    const { owners, claims, open: ownersOpen } = await api("owners");
     const CL = { pending: ["ממתינה לאימות", ""], verified: ["אומתה באתר", "red"], approved: ["אושרה", ""], rejected: ["נדחתה", ""], revoked: ["בוטלה", ""] };
     const METHOD = { meta: "תגית בדף הבית", file: "קובץ", dns: "DNS", admin: "ידנית" };
     const open = claims.filter((c) => c.status === "pending" || c.status === "verified");
-    return `<h3 style="margin:18px 0 6px">בקשות בעלות</h3>
+    return `<div class="item own-switch"><div class="row"><button class="btn ${ownersOpen ? "btn-primary" : "btn-secondary"}" data-a="ownersOpen" data-open="${ownersOpen ? 1 : 0}" style="min-width:190px">${ownersOpen ? "● בעלי אתרים: פעיל" : "○ בעלי אתרים: כבוי"}</button>
+        <span class="small">${ownersOpen ? "כל בעל אתר יכול לבקש שליטה בחדר של האתר שלו, בדף /owner/." : "סגור לכולם: אי אפשר לבקש בעלות, והדפים אומרים «בקרוב». רק בעלים שהוספתם כאן ידנית מנהלים את החדר — כך בודקים."}</span></div></div>
+      <h3 style="margin:18px 0 6px">בקשות בעלות</h3>
       ${open.length ? '<div class="list">' + open.map((c) => `<div class="item" data-id="${esc(c.id)}"><div class="row"><b dir="ltr">${esc(c.domain)}</b><span class="tag ${CL[c.status][1]}">${CL[c.status][0]}</span>${c.method ? `<span class="tag">${METHOD[c.method] || esc(c.method)}</span>` : ""}<span class="small">${when(c.created_at)}</span></div>
         <div class="small" style="margin-top:6px">${esc(c.display_name || "")} · <span dir="ltr">${esc(c.email || "")}</span> · <span dir="ltr">${esc(c.user_id)}</span>${c.contact ? ` · ${esc(c.contact)}` : ""}</div>
         <div class="row" style="margin-top:10px"><input class="why" placeholder="הערה לבעל האתר (נשמרת ביומן)"><button class="btn btn-primary" data-a="approve">אישור</button>${c.status !== "verified" ? '<label class="small"><input type="checkbox" class="force" style="width:auto"> אישור בלי אימות</label>' : ""}<button class="btn btn-secondary" data-a="reject">דחייה</button></div></div>`).join("") + "</div>" : '<p class="small">אין בקשות פתוחות.</p>'}
@@ -220,7 +223,7 @@ const BIND = {
       e.preventDefault();
       const f = new FormData(e.target);
       const body = {
-        pageThreshold: Number(f.get("pageThreshold")), freeMedia: Number(f.get("freeMedia")), retentionDays: Number(f.get("retentionDays")), linkMedia: !!f.get("linkMedia"), ownerAutoApprove: !!f.get("ownerAutoApprove"),
+        pageThreshold: Number(f.get("pageThreshold")), freeMedia: Number(f.get("freeMedia")), retentionDays: Number(f.get("retentionDays")), linkMedia: !!f.get("linkMedia"), ownerAutoApprove: !!f.get("ownerAutoApprove"), ownersOpen: !!f.get("ownersOpen"),
         campusDocsPerMonth: Number(f.get("campusDocsPerMonth")), campusCharsPerDoc: Number(f.get("campusCharsPerDoc")), campusCharsTotal: Number(f.get("campusCharsTotal")), campusPrice: Number(f.get("campusPrice")),
         centerAd: { on: !!f.get("ad_on"), label: f.get("ad_label"), title: f.get("ad_title"), body: f.get("ad_body"), url: f.get("ad_url") || null, image: f.get("ad_image") || null,
           modes: [f.get("mode_center") ? "center" : null, f.get("mode_campus") ? "campus" : null].filter(Boolean) },
@@ -255,6 +258,7 @@ const BIND = {
     $("#of").onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target); await api("owners", { method: "POST", body: { domain: f.get("domain"), userId: f.get("userId"), sharePct: f.get("sharePct") ? Number(f.get("sharePct")) : undefined, note: f.get("note") } }); render(); };
     v.onclick = async (e) => {
       const a = e.target.dataset.a; if (!a) return;
+      if (a === "ownersOpen") { const on = e.target.dataset.open !== "1"; if (on && !confirm("לפתוח לכל בעלי האתרים את האפשרות לבקש שליטה בחדר?")) return; await api("settings", { method: "POST", body: { ownersOpen: on } }); return render(); }
       if (a === "approve" || a === "reject") { const it = e.target.closest(".item"); await api(`claims/${it.dataset.id}/${a}`, { method: "POST", body: { note: it.querySelector(".why").value, force: !!it.querySelector(".force")?.checked } }); }
       const tr = e.target.closest("tr");
       if (a === "pct") await api("owners/" + encodeURIComponent(tr.dataset.id), { method: "PUT", body: { sharePct: Number(tr.querySelector(".pct").value) } });

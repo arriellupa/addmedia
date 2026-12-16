@@ -764,6 +764,8 @@ export default {
       }
       if (p === "/v1/store/checkout" && req.method === "POST") return await checkout(req, env, url);
       if (p.startsWith("/v1/admin")) return await handleAdmin(req, env, url);
+      // whether site owners may ask for their rooms (the publishers' page and /owner/ say «בקרוב» while closed)
+      if (p === "/v1/owner/status" && req.method === "GET") return json({ open: (await getSettings(env)).ownersOpen }, 200, { "Cache-Control": "public, max-age=60" });
       if (p === "/v1/owner" || p.startsWith("/v1/owner/")) {
         const u = await requireUser(env, req, url);
         if (u instanceof Response) return u;
